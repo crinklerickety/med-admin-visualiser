@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#000208">
+<style>html{background:#000208!important;}</style>
+<title>Camascope · Med Admin Visualiser</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap');
+
+:root {
+–cyan: #00e5ff;
+–pink: #ff0099;
+–yellow: #ffe600;
+–purple: #aa00ff;
+–dark: #000208;
+–mid: #04091a;
+–glow-cyan: 0 0 10px #00e5ff, 0 0 30px #00e5ffaa, 0 0 60px #00e5ff44;
+–glow-pink: 0 0 10px #ff0099, 0 0 30px #ff0099aa, 0 0 60px #ff009944;
+–glow-yellow: 0 0 10px #ffe600, 0 0 30px #ffe600aa;
+}
+
+- { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+width: 100%;
+height: 100%;
+overflow: hidden;
+background: #000208 !important;
+}
+
+body {
+background: #000208 !important;
+color: var(–cyan);
+font-family: ‘Orbitron’, monospace;
+display: flex;
+flex-direction: column;
+align-items: center;
+justify-content: flex-start;
+position: relative;
+}
+
+/* Grid background */
+.bg-grid {
+position: fixed;
+inset: 0;
+background-color: #000208;
+background-image:
+linear-gradient(rgba(0,180,255,0.15) 1px, transparent 1px),
+linear-gradient(90deg, rgba(0,180,255,0.15) 1px, transparent 1px);
+background-size: 36px 36px;
+z-index: 0;
+animation: gridPulse 3s ease-in-out infinite;
+}
+
+.bg-glow {
+position: fixed;
+bottom: 0; left: 0; right: 0;
+height: 35%;
+background: linear-gradient(to top, rgba(80,0,160,0.5), rgba(40,0,80,0.2), transparent);
+z-index: 0;
+pointer-events: none;
+}
+
+@keyframes gridPulse {
+0%, 100% { opacity: 0.5; }
+50% { opacity: 1; }
+}
+
+/* Scanlines */
+.scanlines {
+position: fixed;
+inset: 0;
+background: repeating-linear-gradient(
+to bottom,
+transparent 0px, transparent 3px,
+rgba(0,0,0,0.4) 3px, rgba(0,0,0,0.4) 4px
+);
+z-index: 100;
+pointer-events: none;
+}
+
+/* Stars */
+.stars { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.star {
+position: absolute; border-radius: 50%; background: white;
+animation: twinkle var(–d) ease-in-out infinite;
+}
+@keyframes twinkle {
+0%, 100% { opacity: 0.1; } 50% { opacity: 0.8; }
+}
+
+/* Main layout — fills the screen in a column */
+.container {
+position: relative;
+z-index: 10;
+width: 100%;
+height: 100%;
+display: flex;
+flex-direction: column;
+align-items: center;
+justify-content: space-between;
+padding: 12px 16px 16px;
+gap: 0;
+}
+
+/* TITLE */
+.title-block {
+text-align: center;
+position: relative;
+padding: 6px 20px;
+flex-shrink: 0;
+}
+.corner {
+position: absolute; width: 14px; height: 14px;
+border-color: var(–pink); border-style: solid;
+box-shadow: var(–glow-pink);
+}
+.corner.tl { top: 0; left: 0; border-width: 2px 0 0 2px; }
+.corner.tr { top: 0; right: 0; border-width: 2px 2px 0 0; }
+.corner.bl { bottom: 0; left: 0; border-width: 0 0 2px 2px; }
+.corner.br { bottom: 0; right: 0; border-width: 0 2px 2px 0; }
+
+.title {
+font-size: clamp(1.6rem, 8vw, 3rem);
+font-weight: 900;
+letter-spacing: 0.12em;
+color: var(–cyan);
+text-shadow: var(–glow-cyan);
+line-height: 1;
+animation: titleFlicker 6s ease-in-out infinite;
+}
+.subtitle {
+font-family: ‘Share Tech Mono’, monospace;
+font-size: clamp(0.45rem, 2.5vw, 0.65rem);
+letter-spacing: 0.25em;
+color: var(–pink);
+text-shadow: var(–glow-pink);
+margin-top: 3px;
+}
+@keyframes titleFlicker {
+0%, 96%, 100% { opacity: 1; } 97% { opacity: 0.6; } 98% { opacity: 1; } 99% { opacity: 0.8; }
+}
+
+/* VISUALIZER */
+.visualizer-frame {
+width: 100%;
+flex-shrink: 0;
+position: relative;
+border: 1px solid rgba(0,255,255,0.3);
+box-shadow: inset 0 0 20px rgba(0,255,255,0.05), var(–glow-cyan);
+background: rgba(0,2,12,0.95);
+margin: 8px 0;
+}
+.visualizer-frame::before {
+content: ‘ADMIN THROUGHPUT’;
+position: absolute; top: -9px; left: 12px;
+font-size: 0.5rem; letter-spacing: 0.3em;
+color: var(–cyan); background: #000208; padding: 0 6px;
+}
+#visualizer { width: 100%; height: 90px; display: block; }
+
+/* CENTER ROW: orb + bps + bars */
+.center-row {
+display: flex;
+align-items: center;
+justify-content: center;
+gap: 20px;
+flex-shrink: 0;
+width: 100%;
+}
+
+/* PULSE ORB */
+.pulse-container {
+position: relative;
+width: 130px; height: 130px;
+display: flex; align-items: center; justify-content: center;
+flex-shrink: 0;
+}
+.ring {
+position: absolute; border-radius: 50%; border: 2px solid; opacity: 0;
+}
+.ring-1 { width: 60px; height: 60px; border-color: var(–cyan); }
+.ring-2 { width: 88px; height: 88px; border-color: var(–pink); }
+.ring-3 { width: 118px; height: 118px; border-color: var(–purple); }
+.ring.beat-flash { animation: ringPulse 0.4s ease-out forwards; }
+@keyframes ringPulse {
+0% { opacity: 1; transform: scale(0.8); box-shadow: 0 0 16px currentColor; }
+100% { opacity: 0; transform: scale(1.1); }
+}
+.core {
+width: 44px; height: 44px; border-radius: 50%;
+background: radial-gradient(circle, var(–cyan), #003344);
+box-shadow: var(–glow-cyan);
+border: 2px solid var(–cyan);
+transition: all 0.05s;
+position: relative; z-index: 2;
+}
+.core.beat-flash {
+background: radial-gradient(circle, #fff, var(–cyan));
+box-shadow: 0 0 30px var(–cyan), 0 0 60px var(–cyan);
+transform: scale(1.25);
+}
+
+/* RIGHT SIDE: BPS + bars */
+.right-col {
+display: flex; flex-direction: column; align-items: center; gap: 8px;
+flex: 1;
+}
+
+.bps-display {
+display: flex; flex-direction: column; align-items: center; gap: 2px;
+}
+.bps-label {
+font-size: 0.5rem; letter-spacing: 0.35em;
+color: var(–pink); text-shadow: var(–glow-pink);
+}
+.bps-value {
+font-size: clamp(3rem, 14vw, 4.5rem);
+font-weight: 900;
+color: var(–yellow); text-shadow: var(–glow-yellow);
+line-height: 1;
+font-family: ‘Share Tech Mono’, monospace;
+min-width: 2ch; text-align: center;
+}
+.bps-unit {
+font-size: 0.45rem; letter-spacing: 0.25em;
+color: rgba(255,238,0,0.65);
+font-family: ‘Share Tech Mono’, monospace;
+}
+
+.bar-graph {
+display: flex; align-items: flex-end; gap: 3px;
+height: 40px;
+}
+.bar {
+width: 7px;
+background: linear-gradient(to top, var(–pink), var(–cyan));
+border-radius: 2px 2px 0 0;
+transition: height 0.05s;
+box-shadow: 0 0 3px var(–cyan);
+min-height: 3px;
+}
+
+/* BEAT COUNT */
+.beat-ticker {
+font-family: ‘Share Tech Mono’, monospace;
+font-size: 0.55rem; letter-spacing: 0.2em;
+color: rgba(255,238,0,0.55);
+flex-shrink: 0;
+}
+.beat-ticker span { color: var(–yellow); text-shadow: var(–glow-yellow); }
+
+/* CONTROLS */
+.controls {
+display: flex; gap: 12px; width: 100%; flex-shrink: 0;
+}
+
+.btn {
+font-family: ‘Orbitron’, monospace;
+font-weight: 700;
+font-size: clamp(0.6rem, 3.5vw, 0.8rem);
+letter-spacing: 0.15em;
+padding: 14px 10px;
+border: 2px solid;
+background: transparent;
+cursor: pointer;
+position: relative;
+text-transform: uppercase;
+transition: all 0.12s;
+clip-path: polygon(8px 0%, 100% 0%, calc(100% - 8px) 100%, 0% 100%);
+flex: 1;
+touch-action: manipulation;
+}
+.btn:active { transform: scale(0.95); }
+
+.btn-play {
+color: var(–cyan); border-color: var(–cyan);
+box-shadow: var(–glow-cyan); text-shadow: var(–glow-cyan);
+}
+.btn-config {
+color: var(–pink); border-color: var(–pink);
+box-shadow: var(–glow-pink); text-shadow: var(–glow-pink);
+}
+
+/* STATUS */
+.status-strip {
+display: flex; gap: 12px; flex-wrap: wrap; justify-content: center;
+font-family: ‘Share Tech Mono’, monospace;
+font-size: 0.5rem; letter-spacing: 0.18em;
+color: rgba(0,255,255,0.45);
+border-top: 1px solid rgba(0,255,255,0.12);
+padding-top: 8px;
+width: 100%; flex-shrink: 0;
+}
+.status-item span { color: var(–cyan); }
+
+/* MODAL */
+.modal-overlay {
+position: fixed; inset: 0;
+background: rgba(0,2,8,0.97);
+z-index: 200;
+display: flex; align-items: center; justify-content: center;
+opacity: 0; pointer-events: none; transition: opacity 0.2s;
+}
+.modal-overlay.open { opacity: 1; pointer-events: all; }
+
+.modal {
+border: 2px solid var(–pink);
+background: var(–mid);
+box-shadow: var(–glow-pink), inset 0 0 30px rgba(170,0,255,0.1);
+padding: 32px 28px;
+width: min(340px, 90vw);
+display: flex; flex-direction: column; gap: 24px;
+clip-path: polygon(14px 0%, 100% 0%, calc(100% - 14px) 100%, 0% 100%);
+}
+.modal-title {
+font-size: 0.85rem; letter-spacing: 0.3em;
+color: var(–pink); text-shadow: var(–glow-pink); text-align: center;
+}
+.modal label {
+font-family: ‘Share Tech Mono’, monospace;
+font-size: 0.65rem; letter-spacing: 0.2em;
+color: var(–cyan); display: block; margin-bottom: 12px;
+}
+.slider-row { display: flex; align-items: center; gap: 12px; }
+
+input[type=range] {
+flex: 1; -webkit-appearance: none;
+height: 5px;
+background: linear-gradient(to right, var(–cyan), var(–purple));
+border-radius: 3px; outline: none; box-shadow: var(–glow-cyan);
+}
+input[type=range]::-webkit-slider-thumb {
+-webkit-appearance: none;
+width: 24px; height: 24px; border-radius: 50%;
+background: var(–cyan); box-shadow: var(–glow-cyan);
+cursor: pointer; border: 2px solid #fff;
+}
+.slider-val {
+font-family: ‘Share Tech Mono’, monospace;
+font-size: 1.4rem; color: var(–yellow);
+text-shadow: var(–glow-yellow); min-width: 3ch; text-align: right;
+}
+.btn-close { align-self: center; min-width: 160px; }
+</style>
+
+</head>
+<body>
+
+<div class="bg-grid"></div>
+<div class="bg-glow"></div>
+<div class="scanlines"></div>
+<div class="stars" id="stars"></div>
+
+<div class="container">
+
+  <div class="title-block">
+    <div class="corner tl"></div><div class="corner tr"></div>
+    <div class="corner bl"></div><div class="corner br"></div>
+    <div class="title">CAMASCOPE</div>
+    <div class="subtitle">▸ MED ADMIN VISUALISER ◂ ADMINS PER SECOND</div>
+  </div>
+
+  <div class="visualizer-frame">
+    <canvas id="visualizer"></canvas>
+  </div>
+
+  <div class="center-row">
+    <div class="pulse-container">
+      <div class="ring ring-3" id="ring3"></div>
+      <div class="ring ring-2" id="ring2"></div>
+      <div class="ring ring-1" id="ring1"></div>
+      <div class="core" id="core"></div>
+    </div>
+    <div class="right-col">
+      <div class="bps-display">
+        <div class="bps-label">ADMINS / SEC</div>
+        <div class="bps-value" id="bpsDisplay">8</div>
+        <div class="bps-unit">APS · RATE LOCK</div>
+      </div>
+      <div class="bar-graph" id="barGraph"></div>
+      <div class="beat-ticker">ADMINS: <span id="beatCount">0</span></div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn btn-play" id="playBtn" onclick="togglePlay()">▶ START</button>
+    <button class="btn btn-config" onclick="openModal()">⚙ CONFIG</button>
+  </div>
+
+  <div class="status-strip">
+    <div class="status-item">STATUS: <span id="statusText">STANDBY</span></div>
+    <div class="status-item">CYCLE: <span id="intervalDisplay">125</span>ms</div>
+    <div class="status-item">CLIENT: <span>CAMASCOPE</span></div>
+    <div class="status-item">SYS: <span>ONLINE</span></div>
+  </div>
+
+</div>
+
+<!-- Modal -->
+
+<div class="modal-overlay" id="modalOverlay" onclick="handleOverlayClick(event)">
+  <div class="modal">
+    <div class="modal-title">▸ ADMIN RATE CONFIG ◂</div>
+    <div>
+      <label>ADMINS PER SECOND: <span id="sliderLabel">8</span></label>
+      <div class="slider-row">
+        <input type="range" id="bpsSlider" min="1" max="30" value="8" oninput="updateSlider(this.value)">
+        <div class="slider-val" id="sliderVal">8</div>
+      </div>
+    </div>
+    <button class="btn btn-play btn-close" onclick="applyConfig()">✓ APPLY</button>
+  </div>
+</div>
+
+<script>
+  // Stars
+  const starsEl = document.getElementById('stars');
+  for (let i = 0; i < 60; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    const size = Math.random() * 2 + 0.5;
+    s.style.cssText = `width:${size}px;height:${size}px;left:${Math.random()*100}%;top:${Math.random()*100}%;--d:${(Math.random()*3+1).toFixed(1)}s;animation-delay:${(Math.random()*3).toFixed(1)}s`;
+    starsEl.appendChild(s);
+  }
+
+  // Bars
+  const barGraph = document.getElementById('barGraph');
+  const BAR_COUNT = 12;
+  for (let i = 0; i < BAR_COUNT; i++) {
+    const b = document.createElement('div');
+    b.className = 'bar';
+    b.style.height = '3px';
+    barGraph.appendChild(b);
+  }
+  const bars = barGraph.querySelectorAll('.bar');
+
+  // Audio
+  let audioCtx = null;
+
+  function initAudio() {
+    if (audioCtx) return;
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    // Unlock iOS with a silent buffer
+    const buf = audioCtx.createBuffer(1, 1, 22050);
+    const src = audioCtx.createBufferSource();
+    src.buffer = buf;
+    src.connect(audioCtx.destination);
+    src.start(0);
+  }
+
+  function playTone() {
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, t);
+    osc.frequency.exponentialRampToValueAtTime(220, t + 0.08);
+    gain.gain.setValueAtTime(0.4, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+    osc.start(t); osc.stop(t + 0.2);
+  }
+
+  // State
+  let bps = 8, playing = false, beatInterval = null, beatCount = 0, pendingBps = 8;
+
+  // Canvas
+  const canvas = document.getElementById('visualizer');
+  const ctx2 = canvas.getContext('2d');
+  let wavePoints = [];
+  const WAVE_LEN = 100;
+  let lastBeatTime = 0;
+
+  function resizeCanvas() {
+    canvas.width = canvas.offsetWidth * window.devicePixelRatio;
+    canvas.height = canvas.offsetHeight * window.devicePixelRatio;
+    ctx2.scale(window.devicePixelRatio, window.devicePixelRatio);
+  }
+  resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
+  for (let i = 0; i < WAVE_LEN; i++) wavePoints.push(0);
+
+  function drawVisualizer() {
+    const w = canvas.offsetWidth, h = canvas.offsetHeight;
+    ctx2.clearRect(0,0,w,h);
+    ctx2.fillStyle = 'rgba(0,2,12,0.7)';
+    ctx2.fillRect(0,0,w,h);
+
+    // grid
+    ctx2.strokeStyle = 'rgba(0,255,255,0.06)';
+    ctx2.lineWidth = 1;
+    for (let i = 1; i < 4; i++) {
+      ctx2.beginPath(); ctx2.moveTo(0, h*i/4); ctx2.lineTo(w, h*i/4); ctx2.stroke();
+    }
+
+    const now = performance.now();
+    const age = now - lastBeatTime;
+    const beatProgress = Math.max(0, 1 - age / (1000 / bps));
+    wavePoints.push(playing ? beatProgress : 0);
+    if (wavePoints.length > WAVE_LEN) wavePoints.shift();
+
+    for (let mirror = -1; mirror <= 1; mirror += 2) {
+      ctx2.beginPath();
+      ctx2.strokeStyle = mirror === 1 ? '#00ffff' : '#ff00aa';
+      ctx2.shadowColor = mirror === 1 ? '#00ffff' : '#ff00aa';
+      ctx2.shadowBlur = 6; ctx2.lineWidth = 2;
+      for (let i = 0; i < wavePoints.length; i++) {
+        const x = (i / (WAVE_LEN - 1)) * w;
+        const amp = (h / 2) * 0.72;
+        const sine = Math.sin((i / WAVE_LEN) * Math.PI * 2 * bps * 0.3 + now * 0.003);
+        const y = h / 2 + mirror * wavePoints[i] * amp * sine;
+        i === 0 ? ctx2.moveTo(x, y) : ctx2.lineTo(x, y);
+      }
+      ctx2.stroke();
+    }
+
+    ctx2.beginPath();
+    ctx2.strokeStyle = 'rgba(0,255,255,0.12)';
+    ctx2.shadowBlur = 0; ctx2.lineWidth = 1;
+    ctx2.moveTo(0, h/2); ctx2.lineTo(w, h/2); ctx2.stroke();
+
+    if (playing) {
+      const pos = (1 - beatProgress) * w;
+      ctx2.beginPath();
+      ctx2.strokeStyle = '#ffee00'; ctx2.shadowColor = '#ffee00';
+      ctx2.shadowBlur = 10; ctx2.lineWidth = 2;
+      ctx2.moveTo(pos, 0); ctx2.lineTo(pos, h); ctx2.stroke();
+    }
+    ctx2.shadowBlur = 0;
+    requestAnimationFrame(drawVisualizer);
+  }
+  drawVisualizer();
+
+  // Bars
+  let barPhase = 0;
+  function animateBars() {
+    barPhase += 0.05;
+    const age = performance.now() - lastBeatTime;
+    const pulse = playing ? Math.max(0, 1 - age / 200) : 0;
+    bars.forEach((b, i) => {
+      const base = Math.abs(Math.sin(barPhase + i * 0.5)) * 0.4 + 0.1;
+      b.style.height = ((base + pulse * 0.5 * Math.abs(Math.sin(i * 1.3))) * 40) + 'px';
+    });
+    requestAnimationFrame(animateBars);
+  }
+  animateBars();
+
+  function doBeat() {
+    playTone();
+    lastBeatTime = performance.now();
+    beatCount++;
+    document.getElementById('beatCount').textContent = beatCount;
+    const core = document.getElementById('core');
+    [1,2,3].forEach(n => {
+      const r = document.getElementById('ring'+n);
+      r.classList.remove('beat-flash'); void r.offsetWidth; r.classList.add('beat-flash');
+    });
+    core.classList.remove('beat-flash'); void core.offsetWidth; core.classList.add('beat-flash');
+    setTimeout(() => core.classList.remove('beat-flash'), 100);
+  }
+
+  function togglePlay() {
+    playing = !playing;
+    const btn = document.getElementById('playBtn');
+    if (playing) {
+      initAudio(); // synchronous, inside gesture
+      btn.textContent = '⏸ PAUSE';
+      document.getElementById('statusText').textContent = 'ACTIVE';
+      doBeat();
+      beatInterval = setInterval(doBeat, 1000 / bps);
+    } else {
+      clearInterval(beatInterval);
+      btn.textContent = '▶ START';
+      document.getElementById('statusText').textContent = 'STANDBY';
+    }
+  }
+
+  function openModal() {
+    pendingBps = bps;
+    document.getElementById('bpsSlider').value = bps;
+    document.getElementById('sliderVal').textContent = bps;
+    document.getElementById('sliderLabel').textContent = bps;
+    document.getElementById('modalOverlay').classList.add('open');
+  }
+
+  function updateSlider(val) {
+    pendingBps = parseInt(val);
+    document.getElementById('sliderVal').textContent = val;
+    document.getElementById('sliderLabel').textContent = val;
+  }
+
+  function applyConfig() {
+    bps = pendingBps;
+    document.getElementById('bpsDisplay').textContent = bps;
+    document.getElementById('intervalDisplay').textContent = Math.round(1000/bps);
+    document.getElementById('modalOverlay').classList.remove('open');
+    if (playing) { clearInterval(beatInterval); beatInterval = setInterval(doBeat, 1000 / bps); }
+  }
+
+  function handleOverlayClick(e) {
+    if (e.target === document.getElementById('modalOverlay'))
+      document.getElementById('modalOverlay').classList.remove('open');
+  }
+</script>
+
+</body>
+</html>
